@@ -86,6 +86,13 @@ func (a *ClientController) initRouter(g *gin.RouterGroup) {
 	g.POST("/ips/:email", a.getIps)
 	g.POST("/clearIps/:email", a.clearIps)
 	g.POST("/hwids/:email", a.getHwids)
+	g.POST("/device/:id/:action", func(c *gin.Context) {
+		id, err := strconv.Atoi(c.Param("id"))
+		if err == nil {
+			err = service.Gateway.Action(id, c.Param("action"))
+		}
+		jsonObj(c, nil, err)
+	})
 	g.DELETE("/hwids/:email", a.clearHwids)
 	g.DELETE("/hwids/:email/:id", a.deleteHwid)
 	g.POST("/onlines", a.onlines)

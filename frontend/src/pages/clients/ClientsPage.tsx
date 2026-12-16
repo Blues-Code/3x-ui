@@ -61,6 +61,8 @@ import { useWebSocket } from '@/hooks/useWebSocket';
 import { useClients } from '@/hooks/useClients';
 import { useNodesQuery } from '@/api/queries/useNodesQuery';
 import { useHostsQuery } from '@/api/queries/useHostsQuery';
+import ClientHwidListModal from '@/components/clients/ClientHwidList';
+import { useClientHwids } from '@/hooks/useClientHwids';
 import { useDatepicker } from '@/hooks/useDatepicker';
 import type {
   ClientRecord,
@@ -81,6 +83,37 @@ import {
   SPEED_TAG_STYLE,
 } from '@/components/utility/speedTagStyle';
 const ClientFormModal = lazy(() => import('./ClientFormModal'));
+function DeviceList({ email, onClose }: { email: string; onClose: () => void }) {
+  const { datepicker } = useDatepicker();
+  const {
+    clientHwids,
+    hwidsLoading,
+    hwidsClearing,
+    deletingHwidId,
+    loadHwids,
+    clearHwids,
+    deleteHwid,
+  } = useClientHwids(email);
+  useEffect(() => {
+    void loadHwids();
+  }, [loadHwids]);
+  return (
+    <ClientHwidListModal
+      open
+      email={email}
+      hwids={clientHwids}
+      loading={hwidsLoading}
+      clearing={hwidsClearing}
+      deletingId={deletingHwidId}
+      formatDate={(ts) => IntlUtil.formatDate(ts, datepicker)}
+      onRefresh={loadHwids}
+      onClearAll={clearHwids}
+      onDelete={deleteHwid}
+      onClose={onClose}
+    />
+  );
+}
+
 const ClientInfoModal = lazy(() => import('./ClientInfoModal'));
 const ClientQrModal = lazy(() => import('./ClientQrModal'));
 const ClientBulkAddModal = lazy(() => import('./ClientBulkAddModal'));
@@ -402,6 +435,7 @@ export default function ClientsPage() {
     {},
   );
   const [infoOpen, setInfoOpen] = useState(false);
+  const [deviceEmail, setDeviceEmail] = useState<string>();
   const [infoClient, setInfoClient] = useState<ClientRecord | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [qrClient, setQrClient] = useState<ClientRecord | null>(null);
@@ -1134,6 +1168,24 @@ export default function ClientsPage() {
         ),
       },
       {
+        title: (
+          <Tooltip title={t('pages.clients.hwidRatio')}>{t('pages.clients.hwidDevices')}</Tooltip>
+        ),
+        key: 'hwidCount',
+        width: 110,
+        align: 'center',
+        render: (_, record) => (
+          <Button
+            size="small"
+            type="link"
+            title={t('pages.clients.hwidRatio')}
+            onClick={() => setDeviceEmail(record.email)}
+          >
+            {record.hwidCount ?? '—'} / {record.limitHwid || '∞'}
+          </Button>
+        ),
+      },
+      {
         title: t('pages.clients.group'),
         key: 'group',
         width: 130,
@@ -1709,7 +1761,7 @@ export default function ClientsPage() {
                           rowSelection={rowSelection}
                           pagination={tablePagination}
                           size="small"
-                          scroll={{ x: 1200 }}
+                          scroll={{ x: 1310 }}
                           onChange={onTableChange}
                           locale={{
                             emptyText: (
@@ -1915,6 +1967,13 @@ export default function ClientsPage() {
             onOpenChange={setFormOpen}
           />
         </LazyMount>
+        {deviceEmail && (
+          <DeviceList
+            key={deviceEmail}
+            email={deviceEmail}
+            onClose={() => setDeviceEmail(undefined)}
+          />
+        )}
         <LazyMount when={infoOpen}>
           <ClientInfoModal
             open={infoOpen}

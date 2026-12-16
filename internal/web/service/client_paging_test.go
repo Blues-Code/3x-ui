@@ -668,3 +668,30 @@ func TestCaseVariants(t *testing.T) {
 		t.Fatalf("ASCII variants = %v", got)
 	}
 }
+
+func TestListPagedHwidCount(t *testing.T) {
+	svc, ib, settings := setupPagingServices(t)
+	seedPagingClients(t)
+	db := database.GetDB()
+	if err := db.Create(&[]model.ClientHwid{{SubID: "sub-alpha", HwidHash: "one"}, {SubID: "sub-alpha", HwidHash: "two"}, {SubID: "unrelated", HwidHash: "one"}}).Error; err != nil {
+		t.Fatal(err)
+	}
+	resp, err := svc.ListPaged(ib, settings, ClientPageParams{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := false
+	for _, row := range resp.Items {
+		want := 0
+		if row.Email == "alpha@x" {
+			want = 2
+			seen = true
+		}
+		if row.HwidCount != want {
+			t.Errorf("%s: got %d devices, want %d", row.Email, row.HwidCount, want)
+		}
+	}
+	if !seen {
+		t.Fatal("missing alpha")
+	}
+}

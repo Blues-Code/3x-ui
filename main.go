@@ -124,6 +124,9 @@ func runWebServer() {
 		log.Printf("No panel user existed, so one was generated. Username: %s  Password: %s  (shown once; change it in Panel Settings)", username, password)
 	}
 
+	if err := startDeviceServer(); err != nil {
+		log.Fatalf("device gateway: %v", err)
+	}
 	server := web.NewServer(sub.NewLinkProvider())
 	global.SetWebServer(server)
 	err = server.Start()

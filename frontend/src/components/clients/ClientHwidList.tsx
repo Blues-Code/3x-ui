@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { HttpUtil, SizeFormatter } from '@/utils';
 import { Button, Modal, Popconfirm, Tag, Typography } from 'antd';
 import { DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
@@ -35,6 +37,16 @@ export default function ClientHwidListModal({
   onClose,
 }: ClientHwidListModalProps) {
   const { t } = useTranslation();
+  const [busy, setBusy] = useState<number>();
+  async function control(id: number, action: 'kick' | 'block' | 'allow') {
+    setBusy(id);
+    try {
+      const msg = await HttpUtil.post('/panel/api/clients/device/' + id + '/' + action);
+      if (msg?.success) await onRefresh();
+    } finally {
+      setBusy(undefined);
+    }
+  }
 
   return (
     <Modal
@@ -105,6 +117,46 @@ export default function ClientHwidListModal({
                       {entry.userAgent}
                     </Typography.Text>
                   </>
+                )}
+                {entry.connections !== undefined && (
+                  <div style={{ marginBlock: 8 }}>
+                    <Tag color={entry.blocked ? 'red' : entry.connections ? 'green' : 'default'}>
+                      {entry.blocked
+                        ? t('pages.clients.hwidBlocked')
+                        : entry.connections
+                          ? t('pages.clients.hwidConnections', { count: entry.connections })
+                          : t('pages.clients.hwidOffline')}
+                    </Tag>
+                    {entry.sourceIp}
+                    {!!entry.connectedAt && (
+                      <div>
+                        {t('pages.clients.hwidHandshake')}: {formatDate(entry.connectedAt)}
+                      </div>
+                    )}
+                    <div>
+                      {t('pages.clients.hwidClosedTraffic')}: ↑{' '}
+                      {SizeFormatter.sizeFormat(entry.uploadBytes ?? 0)} ↓{' '}
+                      {SizeFormatter.sizeFormat(entry.downloadBytes ?? 0)}
+                    </div>
+                    {(['kick', entry.blocked ? 'allow' : 'block'] as const).map((action) => (
+                      <Popconfirm
+                        key={action}
+                        title={t('pages.clients.hwidAction.' + action) + '?'}
+                        onConfirm={() => control(entry.id, action)}
+                        cancelText={t('cancel')}
+                        okText={t('pages.clients.hwidAction.' + action)}
+                      >
+                        <Button
+                          size="small"
+                          disabled={busy !== undefined || (action === 'kick' && !entry.connections)}
+                          danger={action !== 'allow'}
+                          style={{ marginInlineEnd: 8 }}
+                        >
+                          {t('pages.clients.hwidAction.' + action)}
+                        </Button>
+                      </Popconfirm>
+                    ))}
+                  </div>
                 )}
                 {entry.fingerprint && (
                   <>

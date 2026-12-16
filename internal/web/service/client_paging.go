@@ -26,6 +26,7 @@ type ClientSlim struct {
 	ExpiryTime   int64               `json:"expiryTime" example:"1735689600000"`
 	LimitIP      int                 `json:"limitIp" example:"0"`
 	LimitHwid    int                 `json:"limitHwid" example:"0"`
+	HwidCount    int                 `json:"hwidCount" example:"1"`
 	Reset        int                 `json:"reset" example:"0"`
 	ResetDay     int                 `json:"resetDay" example:"0"`
 	ResetWeekday int                 `json:"resetWeekday" example:"0"`
@@ -490,17 +491,39 @@ func (q clientQuery) pageRows(params ClientPageParams, onlines []string, offset,
 		}
 	}
 
+	subIDs := make([]string, 0, len(records))
+	for _, rec := range records {
+		if sub := strings.TrimSpace(rec.SubID); sub != "" {
+			subIDs = append(subIDs, sub)
+		}
+	}
+	counts := make(map[string]int, len(subIDs))
+	if len(subIDs) > 0 {
+		var rows []struct {
+			SubID      string
+			Registered int
+		}
+		if err := q.db.Model(&model.ClientHwid{}).Select("sub_id, COUNT(*) AS registered").Where("sub_id IN ?", subIDs).Group("sub_id").Scan(&rows).Error; err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			counts[row.SubID] = row.Registered
+		}
+	}
+
 	items := make([]ClientSlim, 0, len(ids))
 	for _, id := range ids {
 		rec := byId[id]
 		if rec == nil {
 			continue
 		}
-		items = append(items, toClientSlim(ClientWithAttachments{
+		item := toClientSlim(ClientWithAttachments{
 			ClientRecord: *rec,
 			InboundIds:   attachments[rec.Id],
 			Traffic:      trafficByEmail[rec.Email],
-		}))
+		})
+		item.HwidCount = counts[strings.TrimSpace(rec.SubID)]
+		items = append(items, item)
 	}
 	return items, nil
 }

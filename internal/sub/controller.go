@@ -508,7 +508,7 @@ func (a *SUBController) subs(c *gin.Context) {
 	} else {
 		var result strings.Builder
 		for _, sub := range subs {
-			result.WriteString(sub)
+			result.WriteString(deviceBody(c, sub))
 			result.WriteString("\n")
 		}
 
@@ -730,7 +730,23 @@ func (a *SUBController) enforceHwid(c *gin.Context) bool {
 		c.Status(http.StatusNotFound)
 		return false
 	}
+	parent, token, err := service.Gateway.Credentials(c.Param("subid"), c.GetHeader("X-HWID"))
+	if err != nil {
+		c.Status(http.StatusNotFound)
+		return false
+	}
+	if token != "" {
+		c.Header("Cache-Control", "private, no-store")
+		c.Set("deviceReplacer", strings.NewReplacer(parent, token, strings.ToLower(parent), token, strings.ToUpper(parent), token))
+	}
 	return true
+}
+
+func deviceBody(c *gin.Context, body string) string {
+	if v, ok := c.Get("deviceReplacer"); ok {
+		return v.(*strings.Replacer).Replace(body)
+	}
+	return body
 }
 
 func applyHwidHeaders(c *gin.Context, result service.HwidGateResult) {
@@ -862,7 +878,7 @@ func (a *SUBController) serveJsonBody(c *gin.Context, alwaysReturnArray bool, co
 		c.Writer.Header().Set("Content-Disposition", `attachment; filename="subscription.json"`)
 	}
 
-	c.Data(200, contentType, []byte(jsonSub))
+	c.Data(200, contentType, []byte(deviceBody(c, jsonSub)))
 	return true
 }
 
@@ -932,7 +948,7 @@ func (a *SUBController) serveClashBody(c *gin.Context, rawDownload bool, legacy 
 		// Clash clients commonly use Content-Disposition to choose the imported profile name.
 		c.Writer.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename*=UTF-8''%s`, url.PathEscape(metadata.Title)))
 	}
-	c.Data(200, "application/yaml; charset=utf-8", []byte(clashSub))
+	c.Data(200, "application/yaml; charset=utf-8", []byte(deviceBody(c, clashSub)))
 	return true
 }
 

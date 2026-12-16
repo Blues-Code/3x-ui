@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { keys } from '@/api/queryKeys';
+import { useCallback, useState } from 'react';
 import { HttpUtil } from '@/utils';
 import { normalizeClientHwids, type ClientHwidInfo } from '@/lib/clients/hwid-log';
 
@@ -15,7 +17,9 @@ export function useClientHwids(email: string | undefined) {
   const [hwidsClearing, setHwidsClearing] = useState(false);
   const [deletingHwidId, setDeletingHwidId] = useState<number | null>(null);
 
-  async function loadHwids() {
+  const queryClient = useQueryClient();
+  const refreshCounts = () => queryClient.invalidateQueries({ queryKey: keys.clients.root() });
+  const loadHwids = useCallback(async () => {
     if (!email) return;
     setHwidsLoading(true);
     try {
@@ -30,7 +34,7 @@ export function useClientHwids(email: string | undefined) {
     } finally {
       setHwidsLoading(false);
     }
-  }
+  }, [email]);
 
   async function clearHwids() {
     if (!email) return;
@@ -39,7 +43,10 @@ export function useClientHwids(email: string | undefined) {
       const msg = (await HttpUtil.delete(
         `/panel/api/clients/hwids/${encodeURIComponent(email)}`,
       )) as ApiMsg;
-      if (msg?.success) setClientHwids([]);
+      if (msg?.success) {
+        setClientHwids([]);
+        void refreshCounts();
+      }
     } finally {
       setHwidsClearing(false);
     }
@@ -52,7 +59,10 @@ export function useClientHwids(email: string | undefined) {
       const msg = (await HttpUtil.delete(
         `/panel/api/clients/hwids/${encodeURIComponent(email)}/${id}`,
       )) as ApiMsg;
-      if (msg?.success) setClientHwids((prev) => prev.filter((entry) => entry.id !== id));
+      if (msg?.success) {
+        setClientHwids((prev) => prev.filter((entry) => entry.id !== id));
+        void refreshCounts();
+      }
     } finally {
       setDeletingHwidId(null);
     }

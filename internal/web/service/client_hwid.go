@@ -51,6 +51,7 @@ const (
 var errClientHwidWriteNotSerialized = errors.New("client HWID write requires the serialized transaction")
 
 type ClientHwidInfo struct {
+	*DeviceStatus
 	Id          int    `json:"id"`
 	FirstSeen   int64  `json:"firstSeen"`
 	LastSeen    int64  `json:"lastSeen"`
@@ -256,14 +257,15 @@ func (s *ClientService) ListClientHwids(email string) ([]ClientHwidInfo, error) 
 	out := make([]ClientHwidInfo, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, ClientHwidInfo{
-			Id:          r.Id,
-			FirstSeen:   r.FirstSeen,
-			LastSeen:    r.LastSeen,
-			UserAgent:   r.UserAgent,
-			DeviceOS:    r.DeviceOS,
-			OsVersion:   r.OsVersion,
-			DeviceModel: r.DeviceModel,
-			Fingerprint: shortHwidFingerprint(r.HwidHash),
+			DeviceStatus: Gateway.status(r),
+			Id:           r.Id,
+			FirstSeen:    r.FirstSeen,
+			LastSeen:     r.LastSeen,
+			UserAgent:    r.UserAgent,
+			DeviceOS:     r.DeviceOS,
+			OsVersion:    r.OsVersion,
+			DeviceModel:  r.DeviceModel,
+			Fingerprint:  shortHwidFingerprint(r.HwidHash),
 		})
 	}
 	return out, nil

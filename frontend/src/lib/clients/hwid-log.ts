@@ -9,6 +9,12 @@ export type ClientHwidInfo = {
   osVersion: string;
   deviceModel: string;
   fingerprint: string;
+  connections?: number;
+  sourceIp?: string;
+  uploadBytes?: number;
+  downloadBytes?: number;
+  connectedAt?: number;
+  blocked?: boolean;
 };
 
 // normalizeClientHwids accepts the API payload and returns typed entries,
