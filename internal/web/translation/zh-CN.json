@@ -850,9 +850,9 @@
       "hwidDevices": "设备",
       "hwidRatio": "已登记 / 上限",
       "hwidBlocked": "已封禁",
-      "hwidConnections": "{{count}} 个连接",
+      "hwidConnections": "{count} 个连接",
       "hwidOffline": "离线",
-      "hwidHandshake": "最近握手",
+      "hwidHandshake": "最近连接",
       "hwidClosedTraffic": "已结束会话流量",
       "hwidAction": {
         "kick": "断开连接",

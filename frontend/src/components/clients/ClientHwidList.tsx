@@ -1,7 +1,8 @@
+import './ClientHwidList.css';
 import { useState } from 'react';
 import { HttpUtil, SizeFormatter } from '@/utils';
-import { Button, Modal, Popconfirm, Tag, Typography } from 'antd';
-import { DeleteOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Button, Modal, Popconfirm, Badge, Empty, Spin, Typography } from 'antd';
+import { DownOutlined, LaptopOutlined, MobileOutlined, ReloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { ClientHwidInfo } from '@/lib/clients/hwid-log';
 
@@ -48,147 +49,148 @@ export default function ClientHwidListModal({
     }
   }
 
+  const disabled = busy !== undefined || clearing || deletingId !== null || loading;
   return (
     <Modal
       open={open}
-      title={`${t('pages.clients.hwidLog')}${email ? ` — ${email}` : ''}`}
-      width={520}
+      width={600}
       zIndex={zIndex}
       onCancel={onClose}
-      footer={[
-        <Button
-          key="refresh"
-          icon={<ReloadOutlined aria-hidden />}
-          loading={loading}
-          onClick={onRefresh}
-        >
-          {t('refresh')}
-        </Button>,
-        <Popconfirm
-          key="clear"
-          title={t('pages.clients.clearHwidsConfirm')}
-          onConfirm={onClearAll}
-          okType="danger"
-          okText={t('delete')}
-          cancelText={t('cancel')}
-        >
-          <Button danger loading={clearing} disabled={hwids.length === 0}>
-            {t('pages.clients.clearAll')}
+      title={
+        <span>
+          {t('pages.clients.hwidDevices')} · {hwids.length}{' '}
+          <Typography.Text type="secondary">{email}</Typography.Text>
+        </span>
+      }
+      footer={
+        <div className="device-footer">
+          <Popconfirm
+            title={t('pages.clients.clearHwidsConfirm')}
+            onConfirm={onClearAll}
+            okType="danger"
+            okText={t('delete')}
+            cancelText={t('cancel')}
+          >
+            <Button type="text" danger loading={clearing} disabled={disabled || !hwids.length}>
+              {t('pages.clients.clearAll')}
+            </Button>
+          </Popconfirm>
+          <Button
+            icon={<ReloadOutlined aria-hidden />}
+            loading={loading}
+            disabled={disabled}
+            onClick={onRefresh}
+          >
+            {t('refresh')}
           </Button>
-        </Popconfirm>,
-        <Button key="close" type="primary" onClick={onClose}>
-          {t('close')}
-        </Button>,
-      ]}
+          <Button type="primary" onClick={onClose}>
+            {t('close')}
+          </Button>
+        </div>
+      }
     >
-      {hwids.length > 0 ? (
-        <div style={{ maxHeight: 360, overflowY: 'auto' }}>
-          {hwids.map((entry) => (
-            <div
-              key={entry.id}
-              style={{
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 8,
-                borderBottom: '1px solid var(--ant-color-border-secondary)',
-                padding: '8px 0',
-              }}
-            >
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <Typography.Text strong>
-                  {entry.deviceModel || entry.userAgent || t('pages.clients.hwidDevice')}
-                </Typography.Text>
-                <br />
-                <Typography.Text type="secondary">
-                  {[entry.deviceOs, entry.osVersion].filter(Boolean).join(' ')}
-                </Typography.Text>
-                <br />
-                <Typography.Text type="secondary">
-                  {t('pages.clients.firstSeen')}: {formatDate(entry.firstSeen)}
-                </Typography.Text>
-                <br />
-                <Typography.Text type="secondary">
-                  {t('pages.clients.lastSeen')}: {formatDate(entry.lastSeen)}
-                </Typography.Text>
-                {entry.userAgent && (
+      <div className="device-list">
+        {!hwids.length &&
+          (loading ? (
+            <Spin />
+          ) : (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('pages.clients.noHwids')} />
+          ))}
+        {hwids.map((e) => {
+          const Icon = /android|ios|phone|ipad/i.test(e.deviceOs || e.deviceModel)
+            ? MobileOutlined
+            : LaptopOutlined;
+          const os = [e.deviceOs, e.osVersion].filter(Boolean).join(' ');
+          const name = e.deviceModel || os || t('pages.clients.hwidDevice');
+          const status = e.blocked
+            ? t('pages.clients.hwidBlocked')
+            : e.connections
+              ? t('pages.clients.hwidConnections', { count: e.connections })
+              : t('pages.clients.hwidOffline');
+          return (
+            <details key={e.id} className="device-row">
+              <summary>
+                <Icon aria-hidden className="device-icon" />
+                <span className="device-name">
+                  <strong>{name}</strong>
+                  <span>{[os !== name && os, e.sourceIp].filter(Boolean).join(' · ')}</span>
+                </span>
+                {e.connections !== undefined && (
+                  <Badge
+                    status={e.blocked ? 'error' : e.connections ? 'success' : 'default'}
+                    text={status}
+                  />
+                )}
+                <DownOutlined className="device-arrow" aria-hidden />
+              </summary>
+              <dl>
+                {e.userAgent && (
                   <>
-                    <br />
-                    <Typography.Text type="secondary" style={{ wordBreak: 'break-all' }}>
-                      {entry.userAgent}
-                    </Typography.Text>
+                    <dt>User-Agent</dt>
+                    <dd>{e.userAgent}</dd>
                   </>
                 )}
-                {entry.connections !== undefined && (
-                  <div style={{ marginBlock: 8 }}>
-                    <Tag color={entry.blocked ? 'red' : entry.connections ? 'green' : 'default'}>
-                      {entry.blocked
-                        ? t('pages.clients.hwidBlocked')
-                        : entry.connections
-                          ? t('pages.clients.hwidConnections', { count: entry.connections })
-                          : t('pages.clients.hwidOffline')}
-                    </Tag>
-                    {entry.sourceIp}
-                    {!!entry.connectedAt && (
-                      <div>
-                        {t('pages.clients.hwidHandshake')}: {formatDate(entry.connectedAt)}
-                      </div>
-                    )}
-                    <div>
-                      {t('pages.clients.hwidClosedTraffic')}: ↑{' '}
-                      {SizeFormatter.sizeFormat(entry.uploadBytes ?? 0)} ↓{' '}
-                      {SizeFormatter.sizeFormat(entry.downloadBytes ?? 0)}
-                    </div>
-                    {(['kick', entry.blocked ? 'allow' : 'block'] as const).map((action) => (
+                <dt>{t('pages.clients.firstSeen')}</dt>
+                <dd>{formatDate(e.firstSeen)}</dd>
+                <dt>{t('pages.clients.lastSeen')}</dt>
+                <dd>{formatDate(e.lastSeen)}</dd>
+                {!!e.connectedAt && (
+                  <>
+                    <dt>{t('pages.clients.hwidHandshake')}</dt>
+                    <dd>{formatDate(e.connectedAt)}</dd>
+                  </>
+                )}
+                {e.connections !== undefined && (
+                  <>
+                    <dt>{t('pages.clients.hwidClosedTraffic')}</dt>
+                    <dd>
+                      ↑ {SizeFormatter.sizeFormat(e.uploadBytes ?? 0)}　↓{' '}
+                      {SizeFormatter.sizeFormat(e.downloadBytes ?? 0)}
+                    </dd>
+                  </>
+                )}
+                {e.fingerprint && (
+                  <>
+                    <dt>{t('pages.clients.hwidFingerprint')}</dt>
+                    <dd>
+                      <code>{e.fingerprint}</code>
+                    </dd>
+                  </>
+                )}
+              </dl>
+              <div className="device-actions">
+                {e.connections !== undefined &&
+                  (['kick', e.blocked ? 'allow' : 'block'] as const).map((action) => {
+                    if (action === 'kick' && !e.connections) return null;
+                    const label = t('pages.clients.hwidAction.' + action);
+                    return (
                       <Popconfirm
                         key={action}
-                        title={t('pages.clients.hwidAction.' + action) + '?'}
-                        onConfirm={() => control(entry.id, action)}
+                        title={label + ' · ' + name + '?'}
+                        onConfirm={() => control(e.id, action)}
+                        okText={label}
                         cancelText={t('cancel')}
-                        okText={t('pages.clients.hwidAction.' + action)}
                       >
-                        <Button
-                          size="small"
-                          disabled={busy !== undefined || (action === 'kick' && !entry.connections)}
-                          danger={action !== 'allow'}
-                          style={{ marginInlineEnd: 8 }}
-                        >
-                          {t('pages.clients.hwidAction.' + action)}
-                        </Button>
+                        <Button disabled={disabled}>{label}</Button>
                       </Popconfirm>
-                    ))}
-                  </div>
-                )}
-                {entry.fingerprint && (
-                  <>
-                    <br />
-                    <Typography.Text type="secondary" code>
-                      {t('pages.clients.hwidFingerprint')}: {entry.fingerprint}
-                    </Typography.Text>
-                  </>
-                )}
+                    );
+                  })}
+                <Popconfirm
+                  title={t('pages.clients.deleteHwidConfirm')}
+                  onConfirm={() => onDelete(e.id)}
+                  okType="danger"
+                  okText={t('delete')}
+                  cancelText={t('cancel')}
+                >
+                  <Button type="text" danger disabled={disabled} loading={deletingId === e.id}>
+                    {t('pages.clients.deleteHwid')}
+                  </Button>
+                </Popconfirm>
               </div>
-              <Popconfirm
-                title={t('pages.clients.deleteHwidConfirm')}
-                onConfirm={() => onDelete(entry.id)}
-                okType="danger"
-                okText={t('delete')}
-                cancelText={t('cancel')}
-              >
-                <Button
-                  danger
-                  type="text"
-                  size="small"
-                  aria-label={t('pages.clients.deleteHwid')}
-                  icon={<DeleteOutlined aria-hidden />}
-                  loading={deletingId === entry.id}
-                />
-              </Popconfirm>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <Tag>{t('pages.clients.noHwids')}</Tag>
-      )}
+            </details>
+          );
+        })}
+      </div>
     </Modal>
   );
 }

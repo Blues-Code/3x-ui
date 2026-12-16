@@ -850,7 +850,7 @@
       "hwidDevices": "Devices",
       "hwidRatio": "Registered / limit",
       "hwidBlocked": "Blocked",
-      "hwidConnections": "Connections: {{count}}",
+      "hwidConnections": "Connections: {count}",
       "hwidOffline": "Offline",
       "hwidHandshake": "Last handshake",
       "hwidClosedTraffic": "Closed sessions",
