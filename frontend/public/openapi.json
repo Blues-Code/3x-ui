@@ -8368,6 +8368,77 @@
         }
       }
     },
+    "/panel/api/clients/analytics": {
+      "get": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Account traffic totals in bytes, rates in bytes per second, and current gateway connections. Timestamps are epoch milliseconds.",
+        "operationId": "get_panel_api_clients_analytics",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/panel/api/clients/analytics/{id}": {
+      "get": {
+        "tags": [
+          "Clients"
+        ],
+        "summary": "Hourly and daily traffic buckets and opted-in destination aggregates for the last seven days.",
+        "operationId": "get_panel_api_clients_analytics_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Stable client record ID.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/panel/api/clients/list": {
       "get": {
         "tags": [

@@ -33,3 +33,11 @@ TEST_CADDY=/absolute/path/to/caddy TEST_XRAY=/absolute/path/to/xray go test ./in
 ```
 
 The optional test uses temporary SQLite, local Caddy (admin off), real Xray and a TCP echo service on ephemeral loopback ports. It checks source-header replacement, payload transfer and disconnection. It never uses the system service manager.
+
+## 流量分析（默认关闭）
+
+本地面板进程设置 `XUI_ANALYTICS=true` 后，在「流量分析」查看账号排行、24 小时和 7/30 天趋势。只统计启用后本机 Xray 已提交的增量，按 UTC+8 自然日汇总，不回填历史，不把网关流量再相加。速率为最近 15 秒均值；上下行合计达到 `XUI_ALERT_BPS`（默认 10485760 字节/秒）时在页面提示。
+
+- 设备数按网关正在使用的独立凭证计算，同一凭证的多条连接只计一次。未接网关显示 —。来源地址可能是前置代理。
+- 域名统计另行授权：仅将已明确同意的账号数字 ID 填入 `XUI_DOMAIN_ACCOUNT_IDS`（逗号分隔，默认空）。仅计网关 VLESS 请求头指定的目标，不检查网页内容，不记录 URL。IP、复用、无法识别以及单账号每小时超过 512 个新域名的部分归入未知。展示最近 168 个小时桶中最多 101 行（含未知），字节按成功转发的 WS 载荷计算，包含协议头。请求不代表网站加载成功。
+- 汇总独立存于 XUI_DB_FOLDER/analytics.db，约每 5 秒落盘，账号保留 31 天，域名 7 天。写入失败或进程异常退出可能丢失区间，不用作计费。撤销授权后从列表移除并在下一次启用分析启动时清除相应域名汇总。更换主库时必须同时隔离对应分析库和授权列表，避免复用账号 ID。

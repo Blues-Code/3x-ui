@@ -994,6 +994,19 @@ export const sections: readonly Section[] = [
     endpoints: [
       {
         method: 'GET',
+        path: '/panel/api/clients/analytics',
+        summary:
+          'Account traffic totals in bytes, rates in bytes per second, and current gateway connections. Timestamps are epoch milliseconds.',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/clients/analytics/:id',
+        summary:
+          'Hourly and daily traffic buckets and opted-in destination aggregates for the last seven days.',
+        params: [{ name: 'id', in: 'path', type: 'integer', desc: 'Stable client record ID.' }],
+      },
+      {
+        method: 'GET',
         path: '/panel/api/clients/list',
         summary:
           'List every client with its attached inbound IDs and traffic record. The reverse field, if set, is returned as a nested JSON object (legacy JSON-encoded-string form is still accepted on write).',

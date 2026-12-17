@@ -17,6 +17,12 @@ import (
 // Handler must only be mounted behind a trusted proxy that replaces X-Device-Source.
 // upstream is a fixed local websocket endpoint, never taken from the request.
 func Handler(upstream string, authorize func(id [16]byte, ip string) (parent [16]byte, revoked <-chan struct{}, finish func(up, down int64), ok bool)) http.Handler {
+	return MeteredHandler(upstream, authorize, nil)
+}
+
+// MeteredHandler asks observe once per authorized session. Return nil to
+// disable parsing. Reports are serialized per session and must return promptly.
+func MeteredHandler(upstream string, authorize func(id [16]byte, ip string) (parent [16]byte, revoked <-chan struct{}, finish func(up, down int64), ok bool), observe func(revoked <-chan struct{}) func(domain string, up, down int64, opened bool)) http.Handler {
 	upgrade := websocket.Upgrader{HandshakeTimeout: 5 * time.Second}
 	dial := websocket.Dialer{HandshakeTimeout: 5 * time.Second}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -43,6 +49,13 @@ func Handler(upstream string, authorize func(id [16]byte, ip string) (parent [16
 		}
 		var up, down int64
 		defer func() { finish(up, down) }()
+		var meter *sessionMeter
+		if observe != nil {
+			if report := observe(revoked); report != nil {
+				meter = &sessionMeter{report: report}
+				defer meter.flush()
+			}
+		}
 		copy(header[1:], parent[:])
 		select {
 		case <-revoked:
@@ -88,6 +101,9 @@ func Handler(upstream string, authorize func(id [16]byte, ip string) (parent [16
 						return
 					}
 					*total += int64(n)
+					if meter != nil {
+						meter.record(buf[:n], total == &up)
+					}
 					idle.Reset(5 * time.Minute)
 				}
 				if err != nil {

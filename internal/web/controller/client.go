@@ -51,6 +51,17 @@ func NewClientController(g *gin.RouterGroup) *ClientController {
 }
 
 func (a *ClientController) initRouter(g *gin.RouterGroup) {
+	g.GET("/analytics", func(c *gin.Context) {
+		c.Header("Cache-Control", "private, no-store")
+		obj, err := service.AnalyticsSummary()
+		jsonObj(c, obj, err)
+	})
+	g.GET("/analytics/:id", func(c *gin.Context) {
+		c.Header("Cache-Control", "private, no-store")
+		id, _ := strconv.Atoi(c.Param("id"))
+		obj, err := service.AnalyticsDetail(id)
+		jsonObj(c, obj, err)
+	})
 	g.GET("/list", a.list)
 	g.GET("/list/paged", a.listPaged)
 	g.GET("/get/:email", a.get)

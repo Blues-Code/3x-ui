@@ -47,17 +47,24 @@ func (s *InboundService) AddTraffic(inboundTraffics []*xray.Traffic, clientTraff
 
 func (s *InboundService) addTrafficLocked(inboundTraffics []*xray.Traffic, clientTraffics []*xray.ClientTraffic) (bool, bool, []int, []trafficInboundUpdatePlan, []string, error) {
 	db := database.GetDB()
+	var usage map[string]volume
+	if analytics != nil {
+		usage = make(map[string]volume)
+	}
 	// Commit durable traffic before best-effort lifecycle maintenance so helper
 	// failures cannot discard usage already reported by Xray.
 	if err := db.Transaction(func(tx *gorm.DB) error {
 		if err := s.addInboundTraffic(tx, inboundTraffics); err != nil {
 			return err
 		}
-		return s.addClientTraffic(tx, clientTraffics)
+		return s.addClientTrafficUsage(tx, clientTraffics, usage)
 	}); err != nil {
 		return false, false, nil, nil, nil, err
 	}
 
+	if len(usage) > 0 {
+		analytics.recordUsage(usage, time.Now())
+	}
 	var (
 		needRestart          bool
 		clientsDisabled      bool
@@ -129,6 +136,9 @@ func (s *InboundService) addInboundTraffic(tx *gorm.DB, traffics []*xray.Traffic
 }
 
 func (s *InboundService) addClientTraffic(tx *gorm.DB, traffics []*xray.ClientTraffic) (err error) {
+	return s.addClientTrafficUsage(tx, traffics, nil)
+}
+func (s *InboundService) addClientTrafficUsage(tx *gorm.DB, traffics []*xray.ClientTraffic, usage map[string]volume) (err error) {
 	if len(traffics) == 0 {
 		return nil
 	}
@@ -197,6 +207,9 @@ func (s *InboundService) addClientTraffic(tx *gorm.DB, traffics []*xray.ClientTr
 			t.Up, t.Down, now, ct.Email,
 		).Error; err != nil {
 			return fmt.Errorf("update traffic for %s: %w", ct.Email, err)
+		}
+		if usage != nil {
+			usage[ct.Email] = volume{max(t.Up, 0), max(t.Down, 0), 0}
 		}
 	}
 

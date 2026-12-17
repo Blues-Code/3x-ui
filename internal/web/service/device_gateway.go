@@ -19,6 +19,7 @@ var Gateway *DeviceGateway
 type DeviceGateway struct {
 	Inbound  int
 	mu       sync.Mutex
+	active   map[<-chan struct{}]liveSession
 	sessions map[int]map[chan struct{}]string
 }
 
@@ -94,28 +95,35 @@ func (g *DeviceGateway) Credentials(sub, hwid string) (string, string, error) {
 	return parent, r.DeviceToken, nil
 }
 
-func (g *DeviceGateway) lookup(token string) (int, uuid.UUID, bool) {
+type liveSession struct {
+	AccountID, ID   int
+	DeviceModel, IP string
+}
+
+func (g *DeviceGateway) lookup(token string) (liveSession, uuid.UUID, bool) {
 	var row struct {
-		ID        int
-		UUID      string
-		OwnerHash string
+		AccountID, ID int
+		DeviceModel   string
+		UUID          string
+		OwnerHash     string
 	}
-	err := g.accounts().Select("d.id, clients.uuid, d.owner_hash").
+	err := g.accounts().Select("d.id, clients.id as account_id, d.device_model, clients.uuid, d.owner_hash").
 		Joins("JOIN client_hwids d ON d.sub_id=clients.sub_id").
 		Where("d.device_token=? AND d.blocked=? AND clients.enable=? AND clients.limit_hwid>0", token, false, true).
 		Limit(1).Find(&row).Error
 	if err != nil || row.ID == 0 || row.OwnerHash != hashHwid(row.UUID) {
-		return 0, uuid.Nil, false
+		return liveSession{}, uuid.Nil, false
 	}
 	parent, err := uuid.Parse(row.UUID)
-	return row.ID, parent, err == nil
+	return liveSession{row.AccountID, row.ID, row.DeviceModel, ""}, parent, err == nil
 }
 
 func (g *DeviceGateway) Authorize(id [16]byte, ip string) ([16]byte, <-chan struct{}, func(int64, int64), bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	token := uuid.UUID(id).String()
-	key, parent, ok := g.lookup(token)
+	live, parent, ok := g.lookup(token)
+	key := live.ID
 	if !ok {
 		return uuid.Nil, nil, nil, false
 	}
@@ -125,6 +133,7 @@ func (g *DeviceGateway) Authorize(id [16]byte, ip string) ([16]byte, <-chan stru
 		return uuid.Nil, nil, nil, false
 	}
 	if g.sessions == nil {
+		g.active = make(map[<-chan struct{}]liveSession)
 		g.sessions = make(map[int]map[chan struct{}]string)
 	}
 	if g.sessions[key] == nil {
@@ -132,8 +141,11 @@ func (g *DeviceGateway) Authorize(id [16]byte, ip string) ([16]byte, <-chan stru
 	}
 	stop := make(chan struct{})
 	g.sessions[key][stop] = token
+	live.IP = ip
+	g.active[stop] = live
 	finish := func(up, down int64) {
 		g.mu.Lock()
+		delete(g.active, stop)
 		delete(g.sessions[key], stop)
 		if len(g.sessions[key]) == 0 {
 			delete(g.sessions, key)
@@ -150,6 +162,7 @@ func (g *DeviceGateway) Authorize(id [16]byte, ip string) ([16]byte, <-chan stru
 
 func (g *DeviceGateway) kick(id int) {
 	for ch := range g.sessions[id] {
+		delete(g.active, ch)
 		close(ch)
 	}
 	delete(g.sessions, id)
@@ -161,7 +174,7 @@ func (g *DeviceGateway) Reconcile() {
 	defer g.mu.Unlock()
 	for key, set := range g.sessions {
 		for _, token := range set {
-			if id, _, ok := g.lookup(token); !ok || key != id {
+			if id, _, ok := g.lookup(token); !ok || key != id.ID {
 				g.kick(key)
 			}
 			break

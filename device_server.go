@@ -51,7 +51,7 @@ func startDeviceServer() error {
 	}
 	g := &service.DeviceGateway{Inbound: id}
 	service.Gateway = g
-	srv := http.Server{Handler: devicews.Handler(upstream.String(), g.Authorize), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second}
+	srv := http.Server{Handler: devicews.MeteredHandler(upstream.String(), g.Authorize, g.Observe), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 30 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); err != nil {
 			log.Printf("device listener stopped: %v", err)

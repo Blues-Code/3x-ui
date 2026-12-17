@@ -4,6 +4,7 @@
 .xray-page,
 .settings-page,
 .nodes-page,
+.analytics-page,
 .groups-page,
 .api-docs-page,
 .sponsors-page {
@@ -19,6 +20,7 @@
 .xray-page.is-dark,
 .settings-page.is-dark,
 .nodes-page.is-dark,
+.analytics-page.is-dark,
 .groups-page.is-dark,
 .api-docs-page.is-dark,
 .sponsors-page.is-dark {
@@ -32,6 +34,7 @@
 .xray-page.is-dark.is-ultra,
 .settings-page.is-dark.is-ultra,
 .nodes-page.is-dark.is-ultra,
+.analytics-page.is-dark.is-ultra,
 .groups-page.is-dark.is-ultra,
 .api-docs-page.is-dark.is-ultra,
 .sponsors-page.is-dark.is-ultra {
@@ -51,7 +54,9 @@
 .settings-page .ant-layout-content,
 .nodes-page .ant-layout,
 .nodes-page .ant-layout-content,
+.analytics-page .ant-layout,
 .groups-page .ant-layout,
+.analytics-page .ant-layout-content,
 .groups-page .ant-layout-content,
 .api-docs-page .ant-layout,
 .api-docs-page .ant-layout-content {
@@ -64,6 +69,7 @@
 .xray-page .content-shell,
 .settings-page .content-shell,
 .nodes-page .content-shell,
+.analytics-page .content-shell,
 .groups-page .content-shell,
 .api-docs-page .content-shell {
   background: transparent;
@@ -75,6 +81,7 @@
 .xray-page .content-area,
 .settings-page .content-area,
 .nodes-page .content-area,
+.analytics-page .content-area,
 .groups-page .content-area {
   padding: 24px;
 }
@@ -83,6 +90,7 @@
   .clients-page .content-area,
   .inbounds-page .content-area,
   .nodes-page .content-area,
+  .analytics-page .content-area,
   .groups-page .content-area {
     padding: 8px;
   }
